@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#fb7240">
+    <meta name="description" content="CasaAI - Il tuo assistente domestico intelligente basato su AI">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="CasaAI">
+    
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect fill='%23fb7240' width='180' height='180'/><text x='90' y='130' font-size='130' fill='white' text-anchor='middle' font-family='system-ui'>🏠</text></svg>">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect fill='%23fb7240' width='180' height='180'/><text x='90' y='130' font-size='130' fill='white' text-anchor='middle' font-family='system-ui'>🏠</text></svg>">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <title>CasaAI - Assistente Domestico</title>
+    
+    <script id="manifest">
+        window.MANIFEST = {
+            "name": "CasaAI - Assistente Domestico",
+            "short_name": "CasaAI",
+            "description": "Assistente domestico basato su AI per ricette, pulizia, bucato e organizzazione",
+            "start_url": "/",
+            "display": "standalone",
+            "orientation": "portrait-primary",
+            "theme_color": "#fb7240",
+            "background_color": "#fef3c7",
+            "icons": [
+                {"src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><defs><linearGradient id='grad' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' style='stop-color:%23fb7240;stop-opacity:1' /><stop offset='100%' style='stop-color:%23f97316;stop-opacity:1' /></linearGradient></defs><rect fill='url(%23grad)' width='192' height='192'/><text x='96' y='110' font-size='140' fill='white' text-anchor='middle' font-weight='bold' font-family='system-ui'>🏠</text></svg>", "sizes": "192x192", "type": "image/svg+xml", "purpose": "any"},
+                {"src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><defs><linearGradient id='grad' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' style='stop-color:%23fb7240;stop-opacity:1' /><stop offset='100%' style='stop-color:%23f97316;stop-opacity:1' /></linearGradient></defs><rect fill='url(%23grad)' width='512' height='512'/><text x='256' y='310' font-size='380' fill='white' text-anchor='middle' font-weight='bold' font-family='system-ui'>🏠</text></svg>", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any"}
+            ]
+        };
+    </script>
+    
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+            margin: 0;
+            padding: 0;
+        }
+        
+        #root { width: 100%; height: 100vh; }
+        
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #fb7240;
+            border-radius: 3px;
+        }
+        
+        @keyframes bounce-custom {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        .animate-bounce-custom {
+            animation: bounce-custom 1.4s infinite;
+        }
+        
+        html { 
+            height: 100%; 
+            overflow: hidden;
+        }
+        
+        body { 
+            height: 100%; 
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-amber-50 via-orange-50 to-rose-50">
+    <div id="root"></div>
+
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect } = React;
+
+        // Service Worker inline
+        const initServiceWorker = () => {
+            if ('serviceWorker' in navigator) {
+                const swCode = `
+const CACHE_NAME = 'casaai-v1';
+self.addEventListener('install', event => {
+    event.waitUntil(self.skipWaiting());
+});
+self.addEventListener('activate', event => {
+    event.waitUntil(self.clients.claim());
+});
+self.addEventListener('fetch', event => {
+    if (event.request.url.includes('api.anthropic.com')) {
+        event.respondWith(fetch(event.request).catch(() => {
+            return new Response(JSON.stringify({ error: 'Network error' }), { status: 503 });
+        }));
+        return;
+    }
+    event.respondWith(fetch(event.request).catch(() => {
+        return new Response('Offline', { status: 503 });
+    }));
+});
+                `;
+                
+                const blob = new Blob([swCode], { type: 'application/javascript' });
+                const url = URL.createObjectURL(blob);
+                navigator.serviceWorker.register(url, { scope: '/' }).catch(err => console.log('SW:', err));
+            }
+        };
+
+        // Manifest inline
+        const initManifest = () => {
+            const link = document.createElement('link');
+            link.rel = 'manifest';
+            const manifestStr = JSON.stringify(window.MANIFEST);
+            const blob = new Blob([manifestStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            link.href = url;
+            document.head.appendChild(link);
+        };
+
+        function CasaAI() {
+            const [categoria, setCategoria] = useState('ricette');
+            const [messaggi, setMessaggi] = useState([
+                { id: 1, tipo: 'assistente', testo: 'Ciao! Sono il tuo assistente domestico. Cosa vorresti fare oggi?' }
+            ]);
+            const [input, setInput] = useState('');
+            const [caricamento, setCaricamento] = useState(false);
+            const [salvati, setSalvati] = useState(JSON.parse(localStorage.getItem('casaai_salvati') || '[]'));
+            const [mostraSalvati, setMostraSalvati] = useState(false);
+            const [copiato, setCopiato] = useState(null);
+            const [apiKey, setApiKey] = useState(localStorage.getItem('casaai_key') || '');
+            const [mostraDialog, setMostraDialog] = useState(!apiKey);
+            const [tempKey, setTempKey] = useState(apiKey);
+            const messengerRef = useRef(null);
+            const ultimoRef = useRef(null);
+
+            const categorie = {
+                ricette: { nome: 'Ricette', emoji: '👨‍🍳', desc: 'Piatti e ingredienti' },
+                pulizia: { nome: 'Pulizia', emoji: '🧹', desc: 'Pulire la casa' },
+                bucato: { nome: 'Bucato', emoji: '👕', desc: 'Lavare vestiti' },
+                organizzazione: { nome: 'Organizzazione', emoji: '📦', desc: 'Organizzare spazi' },
+                giardinaggio: { nome: 'Giardinaggio', emoji: '🌿', desc: 'Cura piante' },
+                manutenzione: { nome: 'Manutenzione', emoji: '🔧', desc: 'Riparazioni casa' }
+            };
+
+            useEffect(() => {
+                initServiceWorker();
+                initManifest();
+                ultimoRef.current?.scrollIntoView({ behavior: 'smooth' });
+            }, [messaggi]);
+
+            useEffect(() => {
+                localStorage.setItem('casaai_salvati', JSON.stringify(salvati));
+            }, [salvati]);
+
+            const salvaApiKey = () => {
+                if (tempKey.trim()) {
+                    localStorage.setItem('casaai_key', tempKey);
+                    setApiKey(tempKey);
+                    setMostraDialog(false);
+                }
+            };
+
+            const handleInvio = async () => {
+                if (!input.trim() || !apiKey) return;
+
+                const msg = {
+                    id: messaggi.length + 1,
+                    tipo: 'utente',
+                    testo: input,
+                    categoria
+                };
+
+                setMessaggi(prev => [...prev, msg]);
+                setInput('');
+                setCaricamento(true);
+
+                try {
+                    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'x-api-key': apiKey
+                        },
+                        body: JSON.stringify({
+                            model: 'claude-sonnet-4-6',
+                            max_tokens: 1000,
+                            messages: [{
+                                role: 'user',
+                                content: `Sei un assistente domestico esperto. L'utente ti chiede aiuto nella categoria "${categorie[categoria].nome}". Domanda: ${input}. Fornisci un responso pratico e dettagliato.`
+                            }]
+                        })
+                    });
+
+                    if (!resp.ok) throw new Error('Errore');
+                    const data = await resp.json();
+                    
+                    setMessaggi(prev => [...prev, {
+                        id: prev.length + 1,
+                        tipo: 'assistente',
+                        testo: data.content[0].text,
+                        categoria
+                    }]);
+                } catch (err) {
+                    setMessaggi(prev => [...prev, {
+                        id: prev.length + 1,
+                        tipo: 'errore',
+                        testo: '❌ Errore. Controlla API key e connessione.'
+                    }]);
+                } finally {
+                    setCaricamento(false);
+                }
+            };
+
+            const salvaMsg = (msg) => {
+                if (!salvati.find(s => s.id === msg.id)) {
+                    setSalvati(prev => [...prev, msg]);
+                }
+            };
+
+            const copiaText = (testo, id) => {
+                navigator.clipboard.writeText(testo);
+                setCopiato(id);
+                setTimeout(() => setCopiato(null), 2000);
+            };
+
+            // Dialog
+            if (mostraDialog) {
+                return (
+                    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+                        <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl">
+                            <h2 className="text-2xl font-bold mb-3">🔑 API Key</h2>
+                            <p className="text-gray-600 text-sm mb-4">Vai su <strong>console.anthropic.com</strong>, crea un account gratis, genera una API key e incollala qui.</p>
+                            <input
+                                type="password"
+                                placeholder="sk-ant-..."
+                                value={tempKey}
+                                onChange={(e) => setTempKey(e.target.value)}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm mb-4 focus:outline-none focus:ring-2 focus:ring-orange-400"
+                            />
+                            <button
+                                onClick={salvaApiKey}
+                                className="w-full bg-gradient-to-r from-orange-400 to-rose-400 text-white font-bold py-2 rounded-lg hover:shadow-lg transition-all"
+                            >
+                                Salva e Continua
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="flex h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-rose-50 overflow-hidden flex-col md:flex-row">
+                    {/* Sidebar */}
+                    <div className="hidden md:flex w-64 bg-white border-r border-amber-200 shadow-sm flex-col">
+                        <div className="p-6 border-b border-amber-100">
+                            <div className="flex items-center gap-2 mb-1">
+                                <div className="w-10 h-10 bg-gradient-to-br from-orange-400 to-rose-400 rounded-lg flex items-center justify-center text-xl">🏠</div>
+                                <h1 className="text-xl font-bold">CasaAI</h1>
+                            </div>
+                            <p className="text-xs text-gray-500">Assistente domestico</p>
+                        </div>
+
+                        <nav className="flex-1 p-4 space-y-2 overflow-y-auto custom-scrollbar">
+                            {Object.entries(categorie).map(([k, v]) => (
+                                <button
+                                    key={k}
+                                    onClick={() => {
+                                        setCategoria(k);
+                                        setMessaggi([{ id: 1, tipo: 'assistente', testo: `${v.emoji} Cosa posso fare per te?` }]);
+                                    }}
+                                    className={`w-full text-left px-4 py-2 rounded-lg flex items-center gap-2 text-sm font-medium transition ${
+                                        categoria === k
+                                            ? 'bg-gradient-to-r from-orange-400 to-rose-400 text-white'
+                                            : 'text-gray-700 hover:bg-amber-100'
+                                    }`}
+                                >
+                                    <span>{v.emoji}</span>{v.nome}
+                                </button>
+                            ))}
+                        </nav>
+
+                        <div className="p-4 border-t border-amber-100 space-y-2">
+                            <button
+                                onClick={() => setMostraSalvati(!mostraSalvati)}
+                                className="w-full px-4 py-2 bg-amber-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-amber-200"
+                            >
+                                ❤️ Salvati ({salvati.length})
+                            </button>
+                            <button
+                                onClick={() => setMostraDialog(true)}
+                                className="w-full px-4 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200"
+                            >
+                                🔑 API Key
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Mobile header */}
+                    <div className="md:hidden fixed top-0 left-0 right-0 bg-white border-b border-amber-200 z-40">
+                        <div className="flex items-center justify-between p-3">
+                            <div className="flex items-center gap-2">
+                                <div className="w-8 h-8 bg-gradient-to-br from-orange-400 to-rose-400 rounded-lg flex items-center justify-center text-lg">🏠</div>
+                                <span className="font-bold">CasaAI</span>
+                            </div>
+                            <div className="flex gap-2 text-lg">
+                                <button onClick={() => setMostraDialog(true)}>🔑</button>
+                                <button onClick={() => setMostraSalvati(!mostraSalvati)}>❤️</button>
+                            </div>
+                        </div>
+                        <div className="overflow-x-auto px-2 pb-2 flex gap-2">
+                            {Object.entries(categorie).map(([k, v]) => (
+                                <button
+                                    key={k}
+                                    onClick={() => {
+                                        setCategoria(k);
+                                        setMessaggi([{ id: 1, tipo: 'assistente', testo: `${v.emoji} Cosa posso fare?` }]);
+                                    }}
+                                    className={`px-3 py-1 rounded-full text-xs whitespace-nowrap font-medium ${
+                                        categoria === k
+                                            ? 'bg-gradient-to-r from-orange-400 to-rose-400 text-white'
+                                            : 'bg-gray-100'
+                                    }`}
+                                >
+                                    {v.emoji} {v.nome}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Main content */}
+                    {!mostraSalvati ? (
+                        <div className="flex-1 flex flex-col md:pt-0 pt-32 overflow-hidden">
+                            {/* Messages */}
+                            <div className="flex-1 overflow-y-auto px-4 md:px-8 py-6 space-y-4 custom-scrollbar">
+                                {messaggi.map((msg) => (
+                                    <div
+                                        key={msg.id}
+                                        ref={ultimoRef}
+                                        className={`flex gap-3 ${msg.tipo === 'utente' ? 'justify-end' : 'justify-start'}`}
+                                    >
+                                        {msg.tipo === 'assistente' && (
+                                            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-orange-400 to-rose-400 flex items-center justify-center flex-shrink-0 text-white text-sm font-bold">A</div>
+                                        )}
+                                        <div
+                                            className={`max-w-xs md:max-w-xl rounded-lg px-4 py-3 text-sm leading-relaxed ${
+                                                msg.tipo === 'utente'
+                                                    ? 'bg-gradient-to-r from-orange-400 to-rose-400 text-white rounded-br-none'
+                                                    : msg.tipo === 'errore'
+                                                    ? 'bg-red-100 text-red-700 rounded-bl-none'
+                                                    : 'bg-white border border-amber-200 rounded-bl-none shadow-sm'
+                                            }`}
+                                        >
+                                            <p className="whitespace-pre-wrap break-words">{msg.testo}</p>
+                                            {msg.tipo === 'assistente' && (
+                                                <div className="flex gap-2 mt-2 pt-2 border-t border-gray-200 text-xs">
+                                                    <button onClick={() => copiaText(msg.testo, msg.id)} className="text-gray-500 hover:text-gray-700">
+                                                        {copiato === msg.id ? '✓ Copiato' : '📋 Copia'}
+                                                    </button>
+                                                    <button onClick={() => salvaMsg(msg)} className="text-gray-500 hover:text-orange-500">
+                                                        ❤️ Salva
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                ))}
+                                {caricamento && (
+                                    <div className="flex gap-3 justify-start">
+                                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-orange-400 to-rose-400 flex items-center justify-center text-white text-sm font-bold">A</div>
+                                        <div className="bg-white border border-amber-200 rounded-lg px-4 py-3 flex gap-2">
+                                            <div className="w-2 h-2 bg-orange-400 rounded-full animate-bounce-custom"></div>
+                                            <div className="w-2 h-2 bg-orange-400 rounded-full animate-bounce-custom" style={{animationDelay: '0.1s'}}></div>
+                                            <div className="w-2 h-2 bg-orange-400 rounded-full animate-bounce-custom" style={{animationDelay: '0.2s'}}></div>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Input */}
+                            <div className="bg-white border-t border-amber-200 px-4 md:px-8 py-4 shadow-lg flex gap-3">
+                                <input
+                                    type="text"
+                                    value={input}
+                                    onChange={(e) => setInput(e.target.value)}
+                                    onKeyPress={(e) => e.key === 'Enter' && handleInvio()}
+                                    placeholder="Chiedi aiuto..."
+                                    className="flex-1 px-4 py-2 border border-amber-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400 text-sm"
+                                />
+                                <button
+                                    onClick={handleInvio}
+                                    disabled={caricamento || !input.trim()}
+                                    className="px-4 py-2 bg-gradient-to-r from-orange-400 to-rose-400 text-white rounded-lg hover:shadow-lg disabled:opacity-50"
+                                >
+                                    ➤
+                                </button>
+                            </div>
+                        </div>
+                    ) : (
+                        /* Salvati */
+                        <div className="flex-1 flex flex-col md:pt-0 pt-32 overflow-hidden">
+                            <div className="flex-1 overflow-y-auto px-4 md:px-8 py-6 space-y-4 custom-scrollbar">
+                                {salvati.length === 0 ? (
+                                    <div className="text-center py-12">
+                                        <div className="text-5xl mb-3">❤️</div>
+                                        <p className="text-gray-600">Nessun messaggio salvato</p>
+                                    </div>
+                                ) : (
+                                    salvati.map((item) => (
+                                        <div key={item.id} className="bg-white border border-amber-200 rounded-lg p-4 shadow-sm">
+                                            <div className="flex justify-between items-start gap-3 mb-3">
+                                                <p className="text-xs font-bold text-orange-600">{categorie[item.categoria]?.nome}</p>
+                                                <button onClick={() => setSalvati(prev => prev.filter(s => s.id !== item.id))} className="text-rose-400 hover:text-rose-600">❌</button>
+                                            </div>
+                                            <p className="text-gray-800 text-sm whitespace-pre-wrap break-words mb-3">{item.testo}</p>
+                                            <button onClick={() => copiaText(item.testo, `s${item.id}`)} className="text-xs text-gray-500 hover:text-gray-700">
+                                                {copiato === `s${item.id}` ? '✓ Copiato' : '📋 Copia'}
+                                            </button>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        ReactDOM.createRoot(document.getElementById('root')).render(<CasaAI />);
+    </script>
+</body>
+</html>
